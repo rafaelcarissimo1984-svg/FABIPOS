@@ -39,36 +39,35 @@ class Actualizador(private val act: Activity) {
     fun buscar(manual: Boolean = false) {
         Thread {
             try {
-                val c = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
-                c.setRequestProperty("Accept", "application/vnd.github+json")
+                // Se pregunta a la página de GitHub (no a su API, que limita a 60 consultas por hora por IP y
+                // daba error 403 en datos móviles): /releases/latest redirige a .../releases/tag/vX.Y.Z
+                val c = URL("https://github.com/$REPO/releases/latest").openConnection() as HttpURLConnection
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("User-Agent", "FabiPOS-Android")
                 c.connectTimeout = 15000
                 c.readTimeout = 15000
-                if (c.responseCode != 200) {
-                    if (manual) avisar("No se pudo buscar: GitHub respondió código ${c.responseCode}")
+                val codigo = c.responseCode
+                val destino = c.getHeaderField("Location") ?: ""
+                if (codigo !in 300..399 || !destino.contains("/tag/")) {
+                    if (manual) {
+                        avisar(
+                            if (codigo in 300..399) "Todavía no hay versiones publicadas"
+                            else "No se pudo buscar: GitHub respondió código $codigo"
+                        )
+                    }
                     return@Thread
                 }
 
-                val json = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                val nueva = json.getString("tag_name").trimStart('v')
+                val etiqueta = destino.substringAfterLast("/tag/")
+                val nueva = etiqueta.trimStart('v')
                 val actual = versionActual()
                 if (!esMayor(nueva, actual)) {
                     if (manual) avisar("Ya tenés la última versión ($actual)")
                     return@Thread
                 }
 
-                var urlApk: String? = null
-                val archivos = json.getJSONArray("assets")
-                for (i in 0 until archivos.length()) {
-                    val a = archivos.getJSONObject(i)
-                    if (a.getString("name").endsWith(".apk")) {
-                        urlApk = a.getString("browser_download_url")
-                        break
-                    }
-                }
-                if (urlApk == null) {
-                    if (manual) avisar("La versión $nueva no tiene archivo APK")
-                    return@Thread
-                }
+                // El workflow siempre publica el archivo con este nombre.
+                val urlApk = "https://github.com/$REPO/releases/download/$etiqueta/app-release.apk"
                 act.runOnUiThread { preguntar(nueva, urlApk) }
             } catch (e: Exception) {
                 if (manual) avisar("No se pudo buscar actualizaciones. Revisá tu internet. (${e.javaClass.simpleName})")
