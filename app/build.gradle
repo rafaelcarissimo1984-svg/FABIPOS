@@ -12,7 +12,7 @@ android {
         minSdk 24
         targetSdk 36
         versionCode 15                       // subilo en cada versión nueva
-        versionName "0.7.0"
+        versionName "0.7.3"
     }
 
     // Firma fija: la llave (fabi-firma.keystore) y su clave NO están en el repositorio.

@@ -43,7 +43,7 @@ textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius
 <script>
 const g=n=>Math.round(n).toLocaleString('es-PY'),$=id=>document.getElementById(id);
 const S={tab:'inicio',q:'',cart:[],cli:'c0',met:'Efectivo',desc:0,sheet:null,msg:null,num:0,
-caja:{ab:false,ini:0,mov:[]},ventas:[],
+caja:{ab:false,ini:0,mov:[]},ventas:[], 
 prods:[[1,'Coca Cola 1L','7890001',9500,24],[2,'Pan lactal',  '7890002',12000,5],[3,'Leche entera 1L','7890003',8200,40],[4,'Arroz 1kg','7890004',7500,3],[5,'Aceite girasol 900ml','7890005',16800,18],[6,'Yerba mate 1kg','7890006',21000,12],[7,'Galletitas surtidas','7890007',5400,30],[8,'Agua mineral 2L','7890008',4800,60]].map(a=>({id:a[0],n:a[1],c:a[2],p:a[3],s:a[4],costo:Math.round(a[3]*0.7)})),
 clis:[{id:'c0',n:'Consumidor final',ruc:'44444401-7'},{id:'c1',n:'Ana Benítez',ruc:'1234567-8',cr:1},{id:'c2',n:'Distribuidora Sol',ruc:'80012345-6'}]};
 const tabs=[['inicio','🏠','Inicio'],['venta','🛒','Venta'],['prod','📦','Productos'],['caja','💵','Caja'],['mas','☰','Más']];
