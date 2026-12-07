@@ -25,20 +25,36 @@ class Actualizador(private val act: Activity) {
         const val REPO = "rafaelcarissimo1984-svg/FABIPOS"
     }
 
-    /** Llamar una vez al abrir la app. No molesta si no hay internet o no hay versión nueva. */
-    fun buscar() {
+    /** Versión instalada (la que figura en Ajustes → Aplicaciones). */
+    fun versionActual(): String =
+        act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "0"
+
+    private fun avisar(texto: String) =
+        act.runOnUiThread { Toast.makeText(act, texto, Toast.LENGTH_LONG).show() }
+
+    /**
+     * Llamar al abrir la app (manual = false: no molesta si no hay nada nuevo ni internet)
+     * o desde el botón "Buscar actualización" (manual = true: siempre dice qué pasó).
+     */
+    fun buscar(manual: Boolean = false) {
         Thread {
             try {
                 val c = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
                 c.setRequestProperty("Accept", "application/vnd.github+json")
                 c.connectTimeout = 15000
                 c.readTimeout = 15000
-                if (c.responseCode != 200) return@Thread
+                if (c.responseCode != 200) {
+                    if (manual) avisar("No se pudo buscar: GitHub respondió código ${c.responseCode}")
+                    return@Thread
+                }
 
                 val json = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 val nueva = json.getString("tag_name").trimStart('v')
-                val actual = act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "0"
-                if (!esMayor(nueva, actual)) return@Thread
+                val actual = versionActual()
+                if (!esMayor(nueva, actual)) {
+                    if (manual) avisar("Ya tenés la última versión ($actual)")
+                    return@Thread
+                }
 
                 var urlApk: String? = null
                 val archivos = json.getJSONArray("assets")
@@ -49,10 +65,13 @@ class Actualizador(private val act: Activity) {
                         break
                     }
                 }
-                if (urlApk == null) return@Thread
+                if (urlApk == null) {
+                    if (manual) avisar("La versión $nueva no tiene archivo APK")
+                    return@Thread
+                }
                 act.runOnUiThread { preguntar(nueva, urlApk) }
             } catch (e: Exception) {
-                // sin internet o GitHub no responde: se ignora
+                if (manual) avisar("No se pudo buscar actualizaciones. Revisá tu internet. (${e.javaClass.simpleName})")
             }
         }.start()
     }

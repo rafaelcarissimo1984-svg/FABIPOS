@@ -300,6 +300,15 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { conBluetooth { elegirImpresora() } }
         }
 
+        /** Botón "Buscar actualización": busca en GitHub y siempre muestra el resultado. */
+        @JavascriptInterface
+        fun buscarActualizacion() {
+            runOnUiThread { Actualizador(this@MainActivity).buscar(true) }
+        }
+
+        @JavascriptInterface
+        fun versionApp(): String = Actualizador(this@MainActivity).versionActual()
+
         @JavascriptInterface
         fun impresoraActual(): String =
             getSharedPreferences("fabi", MODE_PRIVATE).getString("imp_nombre", "") ?: ""
