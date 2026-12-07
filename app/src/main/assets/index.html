@@ -76,7 +76,7 @@ venta(){const r=S.q?S.prods.filter(p=>(p.n+p.c+(p.dep||'')).toLowerCase().includ
 return `<div class="row"><input id="q" placeholder="Buscar producto o código" value="${S.q}" oninput="S.q=this.value;draw('q')"><button class="btn o s" onclick="escVenta()">📷</button></div>
 ${r.length?`<div class="card" style="margin-top:8px">${r.map(p=>`<div class="item" onclick="add(${p.id})"><span>${p.n}<br><span class="soft">Stock ${p.s}</span></span><b>Gs. ${g(p.p)}</b></div>`).join('')}</div>`:''}
 <div class="card" style="margin-top:10px">${S.cart.map(i=>{const p=P(i.id);return `<div class="item"><span>${p.n}<br><span class="soft">Gs. ${g(p.p)} c/u</span></span><div class="qty"><button onclick="qty(${i.id},-1)">−</button><input type="number" step="0.001" min="0" value="${i.q}" style="width:74px;text-align:center;padding:6px" onchange="setQ(${i.id},this.value)"><button onclick="qty(${i.id},1)">+</button></div></div>`}).join('')||'<div class="soft" style="text-align:center;padding:22px">Buscá un producto o escaneá un código para empezar.</div>'}</div>
-<div class="bar"><select onchange="S.cli=this.value;draw()">${S.clis.map(c=>`<option value="${c.id}" ${c.id===S.cli?'selected':''}>👤 ${c.n}</option>`).join('')}</select>
+<div class="bar"><div class="row" style="gap:6px"><select style="flex:1;min-width:0" onchange="S.cli=this.value;draw()">${S.clis.map(c=>`<option value="${c.id}" ${c.id===S.cli?'selected':''}>👤 ${c.n}</option>`).join('')}</select><button class="btn o" style="width:auto;white-space:nowrap;padding:11px 12px" onclick="S.sheet={t:'rucbus'};S.rucres=null;draw()">🔍 RUC</button></div>
 <div class="row"><select onchange="S.met=this.value;draw()">${['Efectivo','Tarjeta','Transferencia','Crédito'].map(m=>`<option ${m===S.met?'selected':''}>${m}</option>`).join('')}</select><input style="width:90px" type="number" min="0" max="100" placeholder="Desc %" value="${S.desc||''}" onchange="S.desc=Math.min(100,+this.value||0);draw()"></div>
 <button class="btn" onclick="cobrar()">Cobrar Gs. ${g(tot())}</button></div>`},
 prod(){const r=S.prods.filter(p=>(p.n+p.c+(p.dep||'')).toLowerCase().includes(S.q.toLowerCase()));
@@ -507,4 +507,61 @@ const inicioV3=V.inicio;V.inicio=()=>{const e=licEstado();return ((e.prueba&&e.d
 const dibujar3=draw;draw=function(f){if(!licEstado().activo){pantallaLic();return}dibujar3(f)};
 licSync();
 draw();
+
+// ---- Consulta de RUC (TuRuc Paraguay) ----
+// Solo manda el RUC/CI o el nombre que escribís a https://turuc.com.py/api/contribuyente (sin clave).
+const escH=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function rucNorm(c){const r=String(c.ruc||'').trim();if(r)return r;return c.doc!=null&&c.dv!=null?c.doc+'-'+c.dv:String(c.doc||'')}
+const rucEs=q=>/^\d{1,9}(-\d)?$/.test(String(q||'').trim());
+async function turucConsultar(q){
+  q=String(q||'').trim();
+  if(q.length<3)return{ok:false,error:'Escribí al menos 3 caracteres.'};
+  const url='https://turuc.com.py/api/contribuyente/'+(rucEs(q)?encodeURIComponent(q):'search?search='+encodeURIComponent(q)+'&page=0');
+  try{
+    const r=await fsHttp(url,'GET',{'Accept':'application/json'});
+    if(!r.status||r.status>=500)return{ok:false,error:'No se pudo consultar el RUC ahora. Revisá tu internet o probá más tarde.'};
+    let j=null;try{j=JSON.parse(r.body)}catch(e){}
+    const d=j&&j.data;
+    const lista=Array.isArray(d)?d:(d&&Array.isArray(d.contribuyentes)?d.contribuyentes:(d&&typeof d==='object'?[d]:[]));
+    return{ok:true,lista:lista.map(c=>({n:String(c.razonSocial||c.nombre||'').trim(),ruc:rucNorm(c),estado:String(c.estado||'')})).filter(c=>c.n&&c.ruc)};
+  }catch(e){return{ok:false,error:'No se pudo consultar el RUC ahora.'}}
+}
+Object.assign(S,{rucq:'',rucres:null,rucbusy:false});
+SH.rucbus=function(){
+  const R=S.rucres;
+  return '<b>Buscar cliente por RUC</b><div class="soft">Escribí el RUC o la cédula, con o sin guion. También podés buscar por nombre.</div>'
+  +'<div class="row"><input id="rq" placeholder="Ej. 80012345-6 o nombre" value="'+escH(S.rucq)+'" oninput="S.rucq=this.value" onkeydown="if(event.key===\'Enter\')rucBuscar()"><button class="btn" style="width:auto" onclick="rucBuscar()">Buscar</button></div>'
+  +(S.rucbusy?'<div class="soft">Consultando…</div>':'')
+  +(R&&R.error?'<div class="soft" style="color:var(--rojo)">'+escH(R.error)+'</div>':'')
+  +(R&&R.lista&&!R.lista.length?'<div class="soft">No se encontró ningún contribuyente con ese dato.</div>':'')
+  +(R&&R.lista?R.lista.slice(0,8).map((c,i)=>'<div class="item" onclick="rucUsar('+i+')"><span>'+escH(c.n)+'<br><span class="soft">RUC '+escH(c.ruc)+(c.estado&&c.estado!=='ACTIVO'?' · <b>'+escH(c.estado)+'</b>':'')+'</span></span><span class="chip">Usar</span></div>').join(''):'')
+  +'<button class="btn o" onclick="S.sheet=null;draw()">Cerrar</button>';
+};
+async function rucBuscar(){
+  S.rucbusy=true;S.rucres=null;draw('rq');
+  const r=await turucConsultar(S.rucq);
+  S.rucbusy=false;S.rucres=r;
+  if(S.sheet&&S.sheet.t==='rucbus')draw();
+}
+function rucUsar(i){
+  const c=S.rucres&&S.rucres.lista&&S.rucres.lista[i];if(!c)return;
+  const lim=x=>String(x).replace(/-/g,'');
+  let x=S.clis.find(k=>lim(k.ruc)===lim(c.ruc));
+  if(!x){x={id:'c'+(Math.max(0,...S.clis.map(k=>+String(k.id).slice(1)||0))+1),n:c.n,ruc:c.ruc};S.clis.push(x)}
+  S.cli=x.id;S.sheet=null;S.rucres=null;S.rucq='';
+  toast(x.n+' seleccionado'+(c.estado&&c.estado!=='ACTIVO'?' · Ojo: el RUC figura '+c.estado:''),!!(c.estado&&c.estado!=='ACTIVO'));draw();
+}
+// Crédito: boton para completar el nombre desde el RUC en "Nuevo cliente"
+const _cliedit=SH.cliedit;
+SH.cliedit=function(){return _cliedit().replace('<label class="soft">Teléfono</label>','<button class="btn o" onclick="rucLlenar()">🔍 Buscar RUC y completar el nombre</button><label class="soft">Teléfono</label>')};
+async function rucLlenar(){
+  const i=$('c1'),q=((i&&i.value)||'').trim();
+  if(!rucEs(q)||q.length<3)return toast('Escribí el RUC o la cédula del cliente (solo números y guion)',1);
+  const r=await turucConsultar(q);
+  if(!r.ok)return toast(r.error,1);
+  if(!r.lista.length)return toast('No se encontró ese RUC',1);
+  const c=r.lista[0],n=$('c0'),u=$('c1');
+  if(n)n.value=c.n;if(u)u.value=c.ruc;
+  toast(c.estado&&c.estado!=='ACTIVO'?'Datos completados. Ojo: el RUC figura '+c.estado:'Datos completados',!!(c.estado&&c.estado!=='ACTIVO'));
+}
 </script></body></html>

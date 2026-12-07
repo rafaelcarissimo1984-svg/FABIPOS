@@ -43,9 +43,10 @@ import java.util.UUID
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        // Solo se permiten llamadas a estos servicios: FacturaSend, el respaldo en la nube y la IA.
+        // Solo se permiten llamadas a estos servicios: FacturaSend, consulta de RUC (TuRuc), el respaldo en la nube y la IA.
         val DESTINOS_PERMITIDOS = listOf(
             "https://api.facturasend.com.py/",
+            "https://turuc.com.py/api/contribuyente",
             "https://autoservicio-fabi-default-rtdb.firebaseio.com/facturacion_fabi_movil/",
             "https://api.anthropic.com/"
         )
