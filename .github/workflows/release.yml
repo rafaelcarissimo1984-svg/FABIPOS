@@ -1,0 +1,42 @@
+name: Publicar APK
+
+# Se ejecuta al subir una etiqueta tipo v0.7.1
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # La llave de firma NO va en el repositorio: se guarda como secreto (KEYSTORE_BASE64 y KEYSTORE_PASSWORD).
+      - name: Restaurar llave de firma
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/fabi-firma.keystore
+
+      # versionName sale de la etiqueta; versionCode sube solo en cada compilación.
+      - name: Poner versión
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          sed -i "s/versionName \".*\"/versionName \"$VER\"/" app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode $((100 + GITHUB_RUN_NUMBER))/" app/build.gradle
+
+      - name: Compilar
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/outputs/apk/release/app-release.apk

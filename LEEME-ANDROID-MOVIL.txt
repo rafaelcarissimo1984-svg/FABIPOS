@@ -1,0 +1,152 @@
+FABIPOS (version 0.7.0) - Como generar el APK en Android Studio
+=====================================================================
+
+IMPORTANTE: esta es una app NUEVA (com.fabi.movil). Se instala APARTE de la app actual de Fabi y NO la
+reemplaza ni toca sus datos. Es el prototipo con datos de ejemplo: todavia NO esta conectada a los datos
+reales del negocio ni a FacturaSend.
+
+Pasos:
+ 1. Descomprimir el zip.
+ 2. En Android Studio: File > Open y elegir la carpeta "fabi-movil-android".
+    La primera vez descarga componentes (necesita internet). Esperar a que termine "Gradle sync".
+ 3. Menu: Build > Build Bundle(s) / APK(s) > Build APK(s).
+ 4. El APK queda en:  app\build\outputs\apk\debug\app-debug.apk
+ 5. Pasarlo al celular e instalarlo (permitir "instalar apps desconocidas" si lo pide).
+
+Si Android Studio ofrece "Update Gradle plugin" o "Update Kotlin", se puede ignorar.
+Si pide instalar una version de Android SDK, aceptar.
+
+Que funciona en el celular:
+ - Todo el prototipo (inicio de sesion usuario cajero o admin, clave 1234, venta, caja, productos, credito...).
+ - Importar productos (CSV) y elegir el logo: abre el selector de archivos de Android.
+ - Exportar productos: pregunta donde guardar el archivo CSV.
+ - Imprimir el ticket: abre la impresion de Android (la impresora termica por Bluetooth viene en una etapa posterior).
+Todavia simulado: camara/escaner, conexion a FacturaSend, datos reales del negocio.
+
+Firma: app\fabi-firma.keystore (misma clave para todas las PC). Guardar una copia.
+Cada version nueva: subir "versionCode" en app\build.gradle.
+
+----- VERSION 0.2.0: camara, impresora y FacturaSend -----
+CAMARA: el boton 📷 de Venta lee codigos de barras (suma el producto si el codigo existe) y el de Datos generales
+  lee el QR del negocio. Usa el escaner de Google (hace falta Google Play Services; no pide permiso de camara).
+IMPRESORA: 1) Vincular la impresora termica en Ajustes de Android > Bluetooth. 2) En la app: Mas > Datos generales >
+  Ticket > Elegir impresora Bluetooth. 3) Probar con "Ticket de prueba" > Imprimir. Android 12 o mas pide permiso de Bluetooth.
+  Funciona con impresoras termicas 58/80 mm comunes (ESC/POS por Bluetooth clasico). No sale con tildes.
+FACTURASEND: Mas > Datos generales > FacturaSend: cargar empresa (TenantID) y clave API, departamento, ciudad y distrito,
+  tocar "Probar conexion", y recien despues activar "Enviar de verdad a FacturaSend".
+  Mientras este apagado solo simula. Probar primero con la empresa ficticia de FacturaSend (no sale al SIFEN real).
+  Si FacturaSend rechaza el documento, la venta NO se registra y se puede reintentar o cobrar como venta normal.
+
+----- VERSION 0.3.0: FABIPOS -----
+GUARDADO: los datos cargados ahora se guardan solos en el celular (productos, ventas, caja, clientes, usuarios...).
+RESPALDO EN EL CELULAR: se guarda un archivo por dia en Descargas/FabiPOS (queda aunque se desinstale la app).
+RESPALDO EN LA NUBE: cargar el codigo del negocio en Mas > Datos generales > Respaldo automatico. Se sube a una carpeta
+  propia de la app (facturacion_fabi_movil), NO toca los datos del sistema de la PC. Las claves de FacturaSend y de la IA no se suben.
+IA: Mas > Datos generales > IA: cargar la clave de Claude. El boton 🤖 de arriba es el asistente; en Productos > 🤖 Factura
+  se lee una factura de compra con la camara.
+Antes de usar con datos reales: Mas > Datos generales > Borrar datos de ejemplo.
+
+----- VERSION 0.4.0: IA con Gemini por Firebase (nivel gratuito, sin clave en el celular) -----
+PASOS UNICOS EN LA CONSOLA DE FIREBASE (proyecto autoservicio-fabi):
+ 1) Entrar a console.firebase.google.com > proyecto autoservicio-fabi > "AI Services" > "AI Logic" > "Get started".
+    Elegir "Gemini Developer API" (nivel gratuito, no pide tarjeta ni plan Blaze) y seguir el asistente
+    (habilita las APIs "Gemini Developer API" y "Firebase AI Logic API").
+ 2) APP CHECK: desde julio de 2026 ese asistente deja App Check EXIGIDO. Una app instalada a mano (APK) no pasa
+    la verificacion normal, asi que hay que elegir UNA de estas dos:
+    A) Token de depuracion (recomendado): Firebase console > Security > App Check > pestaña "Apps" > la app WEB
+       (appId ...web:04af89692d6702b4533fe4) > menu ⋮ > "Manage debug tokens" > agregar un token (un codigo UUID
+       inventado por vos, por ejemplo uno generado en uuidgenerator.net). Despues, en la app: Mas > Datos generales >
+       IA > "Token de App Check": pegar EXACTAMENTE el mismo codigo.
+    B) O dejar de exigir App Check para AI Logic: App Check > pestaña "APIs" > Firebase AI Logic > quitar la exigencia.
+       Mas simple, pero cualquiera con la configuracion de la app podria usar tu cupo gratuito de IA.
+ 3) En la app: Mas > Datos generales > IA: dejar "Gemini por Firebase (gratis)", tocar "Probar IA".
+SI FALLA: la app muestra el motivo. Casos comunes: "exige App Check" (falta el paso 2), "limite gratuito" (esperar unos
+ minutos), "modelo no disponible" (cambiar el nombre del modelo en la misma pantalla, por ejemplo gemini-2.5-flash),
+ "no permitio la consulta" (en Google Cloud > Credenciales, la clave de API de la app web no debe tener restriccion de
+ sitios, o hay que agregarle https://appassets.androidplatform.net/*).
+Claude sigue disponible como alternativa: en la misma tarjeta se cambia el proveedor a "Claude (con tu clave)".
+
+----- 0.4.1: si "Probar IA" dice que Firebase exige App Check -----
+ - El detalle tecnico del error ahora queda escrito debajo del boton "Probar IA".
+ - Al guardar un token nuevo, la pantalla se reinicia sola (App Check solo se puede iniciar una vez por vez que se abre).
+ - Revisar: (1) el token de la app y el de la consola son IGUALES (en la consola el valor queda oculto: si hay dudas,
+   borrar el token y agregarlo de nuevo, copiando y pegando el mismo texto en los dos lugares);
+   (2) el token esta en la app WEB del proyecto (appId 1:240944925165:web:04af89692d6702b4533fe4), no en otra;
+   (3) si fallo varias veces, esperar 1 o 2 minutos antes de probar de nuevo.
+ - Alternativa rapida: dejar de exigir App Check para "Firebase AI Logic" en la consola (pestaña APIs).
+
+----- 0.4.2: error "[401] Firebase App Check token is invalid" -----
+ Significa que el canje del token de depuracion fallo y Firebase recibio un token de error.
+ "Probar IA" ahora prueba el canje primero y muestra el motivo real (403 = token no registrado o distinto; throttled =
+ reintentos pausados, probar con otro token; etc.). Cada token usa su propia app interna de Firebase.
+ Salida rapida: en la consola, App Check > APIs > Firebase AI Logic > dejar de exigir; y vaciar el campo "Token de App Check" en la app.
+
+----- 0.4.3: app web de Firebase propia para el celular (paso a paso para App Check) -----
+ 1) Firebase console > Configuracion del proyecto > Tus apps > Agregar app > Web. Alias "FABIPOS celular". NO marcar Hosting. Registrar.
+ 2) En el paso siguiente copiar el bloque "const firebaseConfig = { ... }" y pegarlo en la app: Mas > Datos generales > IA >
+    "App web de Firebase". La pantalla se reinicia sola y muestra el appId nuevo.
+ 3) Crear la clave reCAPTCHA v3 (gratis): www.google.com/recaptcha/admin/create > tipo v3 > cualquier dominio (por ejemplo
+    autoservicio-fabi.web.app). Copiar la CLAVE SECRETA.
+ 4) Firebase console > Seguridad > App Check > pestaña Apps > la app "FABIPOS celular" > Registrar > reCAPTCHA v3 > pegar la clave secreta.
+ 5) En la misma app: menu ⋮ > Administrar tokens de depuracion > Agregar token (un UUID) > pegar el MISMO texto en la app
+    (Datos generales > IA > Token de App Check). La pantalla se reinicia. Tocar "Probar IA".
+ Si no se quiere hacer todo eso: dejar de exigir App Check para "Firebase AI Logic" (pestaña APIs) y vaciar el token en la app.
+
+----- 0.4.4: diagnostico directo del token (403) -----
+ Si "Probar IA" dice 403 al canjear el token, la app ahora le pregunta directo a Firebase y escribe su respuesta textual,
+ el largo del token cargado (un UUID tiene 36 caracteres), como empieza y termina, y la app web que esta usando.
+ Los tokens de depuracion son POR APP: tiene que estar cargado en la app web "FABIPOS celular" y esa app tiene que estar
+ registrada en App Check (reCAPTCHA v3), no en la app web anterior.
+
+----- 0.4.5: "La IA no devolvio respuesta" -----
+ El token y App Check ya funcionan cuando aparece este mensaje: Gemini respondio pero vacio. Los modelos nuevos gastan parte
+ del limite de respuesta "pensando"; ahora el limite es de 2048 y, si vuelve a pasar, la app dice el motivo (MAX_TOKENS,
+ bloqueo, tokens gastados pensando). Si sigue, probar otro modelo en Datos generales > IA (por ejemplo gemini-2.5-flash).
+
+----- 0.5.0: importar productos desde Excel (.xlsx) o CSV -----
+ Mas > Productos > Importar: acepta Excel (.xlsx) y CSV. Reconoce las columnas por su nombre (Codigo, Producto, P. Costo, P. Venta,
+ P. Mayoreo, Existencia, Inv. Minimo, Inv. Maximo, Departamento) en cualquier orden, y precios escritos como "G1,600.00".
+ Antes de cambiar nada muestra una vista previa (cuantos son nuevos, cuantos ya existen, cuantos sin precio).
+ Opciones: "Agregar y actualizar" (conserva lo que ya hay) o "Reemplazar todo el inventario".
+ Los productos sin precio se cargan, pero no se pueden vender hasta ponerles precio. Los precios con decimales se redondean a guaranies.
+ Para vender por peso (granel) se puede escribir la cantidad con decimales tocando el numero en el carrito.
+ Excel viejo (.xls): abrirlo en Excel y guardarlo como .xlsx o CSV.
+ Exportar genera un CSV con las mismas columnas, que se puede volver a importar.
+
+----- 0.5.1: mas facturas por dia con la IA gratuita -----
+ El limite gratuito de Gemini es por MODELO y por DIA (se reinicia a medianoche de la hora del Pacifico, alrededor de las 5:00 en Paraguay).
+ 1) Varias facturas por consulta: Productos > 🤖 Factura acepta hasta 5 fotos a la vez y las lee en UNA sola consulta.
+ 2) Cadena de modelos: Datos generales > IA > "Modelos": si el primero llega al limite (o no existe), usa el siguiente.
+    Por defecto: gemini-3.5-flash, gemini-2.5-flash-lite, gemini-2.5-flash.
+ 3) Contador "Consultas exitosas hoy" en la misma pantalla.
+ El asistente y el boton "Probar IA" gastan el mismo cupo que las facturas.
+ Para ver el cupo REAL del proyecto: Google AI Studio > "View your active rate limits" (el cupo real puede ser menor que el publicado).
+
+----- 0.5.2: editar y eliminar usuarios, editar cajas -----
+ Mas > Datos generales > Usuarios / Cajas: tocar una fila para editarla.
+ Usuario: nombre, usuario, contrasena (vacio = no cambia), rol y caja. Se puede eliminar con confirmacion.
+ Protecciones: tiene que quedar al menos un administrador; no se puede eliminar al usuario con el que se esta trabajando;
+ solo un administrador puede agregar, editar o eliminar usuarios.
+ Caja: nombre, empresa, establecimiento y punto de expedicion (los comprobantes nuevos salen con los datos nuevos).
+
+----- 0.6.0: periodo de prueba y licencia IGUALES a Fabi Facturacion -----
+ - 15 dias de prueba desde el primer uso. Con 5 dias o menos avisa en el Inicio; el inicio de sesion muestra los dias que quedan.
+ - Al vencer, la app se bloquea con la pantalla "Periodo de prueba finalizado" (mismo texto y mismo contacto que Fabi Facturacion).
+ - Clave de licencia FABI-XXXX-XXXX calculada con el CODIGO DEL NEGOCIO, con la misma formula y el mismo secreto: la clave que ya
+   tiene un negocio sirve tal cual. Mas > Datos generales > Licencia, o desde la pantalla de vencimiento.
+ - Usa el MISMO registro en la nube (facturacion_fabi_clientes/<codigo>/licencia_meta): si el negocio ya activo la licencia en
+   Fabi Facturacion, FABIPOS la reconoce solo al cargar el codigo del negocio ("Ya la active: verificar"). El periodo de prueba es
+   compartido: gana siempre la fecha de inicio mas antigua.
+ - Sin codigo cargado, la prueba corre en el celular; al cargar el codigo se junta con la fecha de la nube.
+ - El codigo "owner" nunca vence. Android solo permite leer/escribir ese registro de licencia, nada mas de esa carpeta.
+
+----- 0.7.0: licencias por planes, camara en productos/catalogo/facturas, app web de Firebase interna -----
+ LICENCIAS: mensual, semestral, anual o permanente. La permanente es la de siempre (FABI-XXXX-XXXX). Los planes con vencimiento
+ llevan la fecha adentro de la clave (FABI-M...-......, S = semestral, A = anual). Se activan en Mas > Datos generales > Licencia
+ y se RENUEVAN con una clave nueva de fecha posterior (una anterior se rechaza). Se guardan en la nube en "licencia_plan".
+ Avisa 7 dias antes de vencer (inicio de sesion e Inicio). Al vencer: "Licencia vencida" y se bloquea hasta renovar.
+ Si se atrasa el reloj del celular, la licencia no revive (usa la ultima hora vista).
+ Las claves se generan con generador-licencias.html (PRIVADO). Para que un plan valga tambien en Fabi Facturacion hay que
+ instalar ANTES la version 3.44.0 de ese sistema.
+ CAMARA: productos y facturas tienen "Sacar foto" (abre la camara) y "Galeria". El catalogo tiene "+ Producto".
+ FIREBASE: la app web de Firebase ya viene cargada; el campo quedo escondido en Datos generales > IA > Opciones avanzadas.

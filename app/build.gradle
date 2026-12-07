@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.fabi.movil'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.fabi.movil"      // app NUEVA: se instala aparte, no pisa la app actual
+        minSdk 24
+        targetSdk 36
+        versionCode 15                       // subilo en cada versión nueva
+        versionName "0.7.0"
+    }
+
+    // Firma fija: la llave (fabi-firma.keystore) y su clave NO están en el repositorio.
+    // GitHub Actions las recibe como secretos (KEYSTORE_BASE64 y KEYSTORE_PASSWORD).
+    // Para compilar firmado en tu PC: poner KEYSTORE_PASSWORD en C:\Users\<usuario>\.gradle\gradle.properties
+    signingConfigs {
+        fabi {
+            def claveFirma = System.getenv("KEYSTORE_PASSWORD") ?: project.findProperty("KEYSTORE_PASSWORD")
+            if (claveFirma) {
+                storeFile file('fabi-firma.keystore')
+                storePassword claveFirma
+                keyAlias 'fabi'
+                keyPassword claveFirma
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (signingConfigs.fabi.storeFile != null) signingConfig signingConfigs.fabi
+        }
+        release {
+            if (signingConfigs.fabi.storeFile != null) signingConfig signingConfigs.fabi
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Kotlin y Java deben compilar con la MISMA versión de Java (17), aunque Android Studio use otro JDK.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.17.0'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.activity:activity-ktx:1.11.0'
+    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'   // cámara: códigos de barras y QR
+}

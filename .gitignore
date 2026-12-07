@@ -1,0 +1,9 @@
+# La llave de firma NO se sube a GitHub (va como secreto KEYSTORE_BASE64)
+app/fabi-firma.keystore
+local.properties
+.gradle/
+.idea/
+build/
+app/build/
+app/release/
+*.apk
