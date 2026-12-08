@@ -569,4 +569,20 @@ async function rucLlenar(){
 function buscarActu(){if(AB&&AB.buscarActualizacion)AB.buscarActualizacion();else toast('Esto funciona en la app instalada',1)}
 const _vdat=V.dat;
 V.dat=()=>_vdat()+'<div class="card"><b>Actualizaciones</b><div class="soft" style="margin:4px 0 8px">Versión instalada: '+(AB&&AB.versionApp?escH(AB.versionApp()):'—')+'</div><button class="btn o" onclick="buscarActu()">🔄 Buscar actualización</button></div>';
+
+// ---- Cerrar caja: desglose de ventas del día por forma de pago ----
+SH.cierre=function(){
+  const L=hoy(),pm={};
+  L.forEach(v=>{pm[v.m]=(pm[v.m]||0)+v.t});
+  const orden=['Efectivo','Tarjeta','Crédito','Transferencia'],ico={Efectivo:'💵',Tarjeta:'💳',Crédito:'📒',Transferencia:'🏦'};
+  const otros=Object.keys(pm).filter(m=>!orden.includes(m));
+  const filas=orden.concat(otros).map(m=>'<div class="item"><span>'+(ico[m]||'•')+' '+escH(m)+'</span><b>Gs. '+g(pm[m]||0)+'</b></div>').join('');
+  const hd=new Date().toDateString(),abT=(S.credMov||[]).filter(m=>m.t=='abono'&&new Date(m.h).toDateString()===hd).reduce((a,m)=>a+m.v,0);
+  return '<b>Cerrar caja</b>'
+  +'<div class="card" style="margin:8px 0"><div class="soft">Ventas de hoy ('+L.length+')</div>'+filas
+  +'<div class="item"><b>Total vendido</b><span class="big" style="font-size:20px">Gs. '+g(sum(L))+'</span></div>'
+  +(abT?'<div class="item"><span class="soft">Abonos de clientes cobrados hoy</span><b>Gs. '+g(abT)+'</b></div>':'')+'</div>'
+  +'<div class="soft">Efectivo que debería haber en caja: <b>Gs. '+g(esp())+'</b>. Contá el efectivo y escribilo.</div>'
+  +'<input id="cnt" type="number" placeholder="Efectivo contado (Gs.)"><button class="btn r" onclick="cerrar()">Cerrar caja</button><button class="btn o" onclick="S.sheet=null;draw()">Cancelar</button>';
+};
 </script></body></html>
